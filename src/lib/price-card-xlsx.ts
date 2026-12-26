@@ -45,6 +45,9 @@ function destination(raw: string): [string, string] {
   if (raw === "西马" || raw === "东马") return ["马来西亚", raw];
   if (raw === "曼谷") return ["泰国", "曼谷"];
   if (["马尼拉大都会", "吕宋", "米沙鄢", "棉兰老", "其余外岛", "菲律宾远区"].includes(raw)) return ["菲律宾", raw];
+  for (const country of ["印度尼西亚", "越南"]) {
+    if (raw.startsWith(`${country}-`)) return [country, raw.slice(country.length + 1)];
+  }
   return [raw, ""];
 }
 
