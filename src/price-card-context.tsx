@@ -109,7 +109,9 @@ export function PriceCardProvider({ children }: { children: ReactNode }) {
         }));
         setError(null);
       } else {
-        setError("loadFailed");
+        // The built-in seed is the authoritative fallback for the static public
+        // deployment, so an unreachable internal API is not an error for visitors.
+        setError(null);
       }
     } finally {
       setLoading(false);
