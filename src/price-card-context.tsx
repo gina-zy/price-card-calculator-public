@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { priceCardApi } from "./api";
 import { BUILTIN_PRICE_CARD_VERSION, OFFICIAL_PRICE_CARDS, SERVICE_PRICE_CARDS } from "./data/price-card-seed";
 import { DEFAULT_EXCHANGE_RATES, normalizeExchangeRates, type ExchangeRates } from "./lib/exchange-rates";
+import { normalizeOfficialCards } from "./lib/official-price-card";
 import type { OfficialPriceCard, PriceCardDocument, PriceCardVersion, ServicePriceCard } from "./types";
 
 const RATE_KEY = "price-card-calculator:exchange-rates:v1";
@@ -52,7 +53,9 @@ function defaults(): Data {
       source: shouldUpgradeBuiltinOfficial ? "builtin" : localDoc.source,
       summary: shouldUpgradeBuiltinOfficial ? BUILTIN_PRICE_CARD_VERSION.summary : localDoc.summary,
       serviceCards: structuredClone(localDoc.serviceCards),
-      officialCards: shouldUpgradeBuiltinOfficial ? structuredClone(OFFICIAL_PRICE_CARDS) : structuredClone(localDoc.officialCards),
+      officialCards: shouldUpgradeBuiltinOfficial
+        ? structuredClone(OFFICIAL_PRICE_CARDS)
+        : normalizeOfficialCards(localDoc.officialCards),
     } satisfies PriceCardDocument;
 
     if (shouldUpgradeBuiltinOfficial) {
@@ -62,7 +65,7 @@ function defaults(): Data {
     return { serviceCards: next.serviceCards, officialCards: next.officialCards, exchangeRates, version: next };
   }
 
-  return { serviceCards: structuredClone(SERVICE_PRICE_CARDS), officialCards: structuredClone(OFFICIAL_PRICE_CARDS), exchangeRates, version: BUILTIN_PRICE_CARD_VERSION };
+  return { serviceCards: structuredClone(SERVICE_PRICE_CARDS), officialCards: normalizeOfficialCards(OFFICIAL_PRICE_CARDS), exchangeRates, version: BUILTIN_PRICE_CARD_VERSION };
 }
 
 export function PriceCardProvider({ children }: { children: ReactNode }) {
@@ -71,15 +74,39 @@ export function PriceCardProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const refresh = async () => {
     setLoading(true);
+    // Locally published documents (including uploaded official cards) must win over
+    // the older static API response, otherwise an upload disappears after refresh.
+    const localPublished = readLocalDocument();
+    if (localPublished && localPublished.source !== "builtin") {
+      setData((old) => ({
+        ...old,
+        serviceCards: localPublished.serviceCards,
+        officialCards: normalizeOfficialCards(localPublished.officialCards),
+        version: localPublished,
+      }));
+      setError(null);
+      setLoading(false);
+      return;
+    }
     try {
       const current = await priceCardApi.current();
-      setData((old) => ({ ...old, serviceCards: current.serviceCards, officialCards: current.officialCards, version: current }));
+      setData((old) => ({
+        ...old,
+        serviceCards: current.serviceCards,
+        officialCards: normalizeOfficialCards(current.officialCards),
+        version: current,
+      }));
       setError(null);
     } catch {
       // If the network API is unreachable (common for external networks), fall back to local published doc (if any).
       const localDoc = readLocalDocument();
       if (localDoc) {
-        setData((old) => ({ ...old, serviceCards: localDoc.serviceCards, officialCards: localDoc.officialCards, version: localDoc }));
+        setData((old) => ({
+          ...old,
+          serviceCards: localDoc.serviceCards,
+          officialCards: normalizeOfficialCards(localDoc.officialCards),
+          version: localDoc,
+        }));
         setError(null);
       } else {
         setError("loadFailed");

@@ -57,7 +57,7 @@ export function OfficialComparison({ serviceQuotes, officialQuotes, rates, forma
         <div>
           <p className="text-xs text-fg-subtle">{labels.officialBenchmark}</p>
           <p className="mt-1 text-lg font-semibold tabular-nums">{formatMoney(official.rmb, "CNY")}</p>
-          <p className="mt-1 text-xs text-fg-muted">{official.quote.card.country} · {official.quote.card.region || official.quote.card.channel}</p>
+          <p className="mt-1 text-xs text-fg-muted">{official.quote.card.origin} · {official.quote.card.transportMode} · {official.quote.card.country} · {official.quote.card.region || official.quote.card.channel}</p>
         </div>
         <div>
           <p className="text-xs text-fg-subtle">{threePlIsLower ? labels.saving : labels.premium}</p>

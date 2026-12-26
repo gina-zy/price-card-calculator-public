@@ -11,6 +11,7 @@ import { Field } from "../components/ui/Field";
 import { Input } from "../components/ui/Input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/Table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/Tabs";
+import { OfficialPriceCardUpload } from "../components/OfficialPriceCardUpload";
 import { toast } from "../components/ui/Toaster";
 import { Page, PageHeader } from "../components/layout/Page";
 import { useLocale } from "../locale-context";
@@ -121,6 +122,7 @@ export default function PriceCardManagementPage() {
       </CardBody></Card>
       <Card><CardHeader title={t.maintenance.version} description={version.source} /><CardBody className="space-y-3 text-sm"><p><span className="text-fg-subtle">{t.maintenance.updatedAt}：</span>{formatter.format(new Date(version.updatedAt))}</p><p><span className="text-fg-subtle">{t.maintenance.providers}：</span>{providerSummary || "—"}</p><div className="grid grid-cols-2 gap-2"><Badge>{t.maintenance.rows} {version.summary.rows}</Badge><Badge tone="success">{t.maintenance.computable} {version.summary.computable}</Badge><Badge tone="danger">{t.maintenance.blockers} {version.summary.blockers}</Badge><Badge tone="warning">{t.maintenance.warnings} {version.summary.warnings}</Badge></div></CardBody></Card>
     </div>
+    <OfficialPriceCardUpload adminPassword={adminPassword} />
     <Tabs className="mt-6" defaultValue="current"><TabsList><TabsTrigger value="current">{t.maintenance.serviceTab}</TabsTrigger><TabsTrigger value="preview">{t.maintenance.previewTab}</TabsTrigger></TabsList><TabsContent value="current"><PriceCardTable cards={serviceCards.slice(0, 80)} /></TabsContent><TabsContent value="preview">{preview ? <PriceCardTable cards={[]} preview={preview} /> : <EmptyState title={t.maintenance.noPreviewTitle} description={t.maintenance.noPreviewDesc} />}</TabsContent></Tabs>
   </Page>;
 }

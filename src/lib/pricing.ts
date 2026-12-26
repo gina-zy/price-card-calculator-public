@@ -1,4 +1,5 @@
 import type { OfficialPriceCard, OfficialQuote, QuoteInput, RejectedServiceCard, ServicePriceCard, ServiceQuote } from "../types";
+import { normalizeOfficialCard, normalizeOrigin, normalizeTransportMode } from "./official-price-card";
 
 const ceilTo = (value: number, increment: number | null) => increment && increment > 0 ? Math.ceil((value - 1e-12) / increment) * increment : value;
 
@@ -91,8 +92,31 @@ export function quoteServices(cards: ServicePriceCard[], input: QuoteInput): { q
   return { quotes: quotes.sort((a, b) => a.amount - b.amount), rejected };
 }
 
-export function quoteOfficial(cards: OfficialPriceCard[], destination: string, actualWeightKg: number): OfficialQuote[] {
+export function quoteOfficial(
+  cards: OfficialPriceCard[],
+  destination: string,
+  actualWeightKg: number,
+  origin = "大陆",
+  transportMode = "空运",
+): OfficialQuote[] {
+  const normalized = cards.map((card, index) => normalizeOfficialCard(card, index));
+  const selectedOrigin = normalizeOrigin(origin, "大陆");
+  const selectedMode = normalizeTransportMode(transportMode, "空运");
   const weightG = actualWeightKg * 1000;
-  return cards.filter((card) => destination === "马来西亚" ? card.country === "马来西亚" : destination === "西马" || destination === "东马" ? card.country === "马来西亚" && card.region === destination : card.country === destination)
-    .map((card) => { const steps = Math.ceil(Math.max(0, weightG - card.startingWeightG) / 10); return { card, steps, amount: card.startingPrice + steps * card.incrementPricePer10G }; });
+
+  const targetCountry = normalized.find((card) => card.region === destination)?.country;
+  const matchesDestination = (card: OfficialPriceCard) => {
+    if (card.country === destination) return true;
+    if (!targetCountry) return false;
+    return card.country === targetCountry && (!card.region || card.region === destination || card.region === "全境");
+  };
+
+  return normalized
+    .filter((card) => matchesDestination(card) && card.origin === selectedOrigin && card.transportMode === selectedMode)
+    .map((card) => {
+      const incrementWeightG = card.incrementWeightG > 0 ? card.incrementWeightG : 10;
+      const excess = Math.max(0, weightG - card.startingWeightG);
+      const steps = excess <= 1e-9 ? 0 : Math.ceil((excess - 1e-9) / incrementWeightG);
+      return { card, steps, amount: card.startingPrice + steps * card.incrementPrice };
+    });
 }

@@ -12,12 +12,45 @@ export interface ServicePriceCard {
   sourceFile?: string; sourceRow?: number; status: "ok" | "warning" | "blocked"; blockers: string[]; warnings: string[];
 }
 
-export interface OfficialPriceCard { id: string; country: string; region: string; channel: string; currency: string; startingWeightG: number; startingPrice: number; incrementPricePer10G: number; sourceRow?: number; }
+export interface OfficialPriceCard {
+  id: string;
+  origin: string;
+  transportMode: string;
+  cardType: string;
+  country: string;
+  region: string;
+  channel: string;
+  currency: string;
+  startingWeightG: number;
+  startingPrice: number;
+  incrementWeightG: number;
+  incrementPrice: number;
+  sourceFile?: string;
+  sourceSheet?: string;
+  sourceRow?: number;
+  /** Legacy field kept for documents stored by earlier versions. */
+  incrementPricePer10G?: number;
+}
 export interface ImportSummary { providers: Record<string, number>; rows: number; computable: number; blockers: number; warnings: number; }
 export interface PriceCardVersion { version: string; updatedAt: string; source: string; summary: ImportSummary; }
 export interface PriceCardDocument extends PriceCardVersion { schemaVersion: number; serviceCards: ServicePriceCard[]; officialCards: OfficialPriceCard[]; }
 export interface PreviewIssue { level: "blocker" | "warning"; provider: string; row: number; message: string; }
 export interface PriceCardPreview { previewToken: string; expiresInSeconds: number; summary: ImportSummary; files: Array<{ filename: string; providers: string[]; rows: number }>; issues: PreviewIssue[]; }
+
+export interface OfficialImportSummary {
+  rows: number;
+  countries: number;
+  origins: Record<string, number>;
+  transportModes: Record<string, number>;
+  blockers: number;
+  warnings: number;
+}
+export interface ParsedOfficialPriceCards {
+  cards: OfficialPriceCard[];
+  issues: PreviewIssue[];
+  files: Array<{ filename: string; sheets: string[]; rows: number }>;
+  summary: OfficialImportSummary;
+}
 
 export interface QuoteInput { categories: string[]; actualWeightKg: number; volumeM3: number | null; dimensionsCm: { length: number; width: number; height: number } | null; destination: string; transportMode: string; provider: string; channel: string; }
 export interface ServiceQuote { card: ServicePriceCard; amount: number; chargeableWeightKg: number; billingQuantity: number; billingUnit: "kg" | "CBM"; volumetricWeightKg: number | null; dimensionsCm: { length: number; width: number; height: number } | null; volumeM3: number | null; dataHints: string[]; formula: string; }
