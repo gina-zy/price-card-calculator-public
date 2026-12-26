@@ -34,19 +34,24 @@ describe("OFFICIAL_PRICE_CARDS", () => {
     expect(sgStandard).toMatchObject({ origin: "大陆", startingWeightG: 100, startingPrice: 0.4, incrementWeightG: 50, incrementPrice: 0.3, currency: "SGD" });
   });
 
-  it("uses the new increment unit in quote calculation", () => {
+  it("uses the new increment unit in quote calculation and gates heavy cards by starting weight", () => {
     const quotes = quoteOfficial(OFFICIAL_PRICE_CARDS, "马来西亚", 0.5, "大陆", "海运");
     const standard = quotes.find((quote) => quote.card.cardType === "标准价卡");
     const heavy = quotes.find((quote) => quote.card.cardType === "重货价卡");
 
+    expect(quotes).toHaveLength(1);
     expect(standard?.steps).toBe(9);
     expect(standard?.amount).toBeCloseTo(0.65 + 9 * 0.5, 10);
-    expect(heavy?.steps).toBe(0);
-    expect(heavy?.amount).toBeCloseTo(6, 10);
+    expect(heavy).toBeUndefined();
+
+    const atThreshold = quoteOfficial(OFFICIAL_PRICE_CARDS, "马来西亚", 1, "大陆", "海运");
+    expect(atThreshold).toHaveLength(2);
+    expect(atThreshold.find((quote) => quote.card.cardType === "重货价卡")?.amount).toBeCloseTo(6, 10);
 
     const sg = quoteOfficial(OFFICIAL_PRICE_CARDS, "新加坡", 0.15, "大陆", "海运").find((quote) => quote.card.cardType === "标准价卡");
     expect(sg?.steps).toBe(1);
     expect(sg?.amount).toBeCloseTo(0.7, 10);
+    expect(quoteOfficial(OFFICIAL_PRICE_CARDS, "新加坡", 0.999, "大陆", "海运")).toHaveLength(1);
   });
 
   it("filters official quotes by origin and transport mode", () => {
@@ -65,8 +70,8 @@ describe("OFFICIAL_PRICE_CARDS", () => {
   });
 
   it("treats 全境 sea cards as available for West/East Malaysia region selections", () => {
-    const westSea = quoteOfficial(OFFICIAL_PRICE_CARDS, "西马", 0.05, "大陆", "海运");
-    const eastSea = quoteOfficial(OFFICIAL_PRICE_CARDS, "东马", 0.05, "大陆", "海运");
+    const westSea = quoteOfficial(OFFICIAL_PRICE_CARDS, "西马", 1, "大陆", "海运");
+    const eastSea = quoteOfficial(OFFICIAL_PRICE_CARDS, "东马", 1, "大陆", "海运");
 
     expect(westSea).toHaveLength(2);
     expect(eastSea).toHaveLength(2);

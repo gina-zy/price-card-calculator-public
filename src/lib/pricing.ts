@@ -111,8 +111,15 @@ export function quoteOfficial(
     return card.country === targetCountry && (!card.region || card.region === destination || card.region === "全境");
   };
 
+  const meetsCardThreshold = (card: OfficialPriceCard) => {
+    // 重货价卡 is a heavy-cargo tier: it only becomes eligible at its
+    // starting weight (for example 1000g), not below that threshold.
+    if (card.cardType.includes("重货") && weightG < card.startingWeightG) return false;
+    return true;
+  };
+
   return normalized
-    .filter((card) => matchesDestination(card) && card.origin === selectedOrigin && card.transportMode === selectedMode)
+    .filter((card) => matchesDestination(card) && card.origin === selectedOrigin && card.transportMode === selectedMode && meetsCardThreshold(card))
     .map((card) => {
       const incrementWeightG = card.incrementWeightG > 0 ? card.incrementWeightG : 10;
       const excess = Math.max(0, weightG - card.startingWeightG);
