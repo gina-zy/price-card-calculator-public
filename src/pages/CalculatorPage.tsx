@@ -31,7 +31,8 @@ export default function CalculatorPage() {
   const [height, setHeight] = useState("50");
   const [destination, setDestination] = useState("马来西亚");
   const [origin, setOrigin] = useState("大陆");
-  const [transportMode, setTransportMode] = useState("空运");
+  const [serviceTransportMode, setServiceTransportMode] = useState("空运");
+  const [officialTransportMode, setOfficialTransportMode] = useState("空运");
   const [selectedProviders, setSelectedProviders] = useState<string[]>([]);
   const [channel, setChannel] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -56,7 +57,7 @@ export default function CalculatorPage() {
       return categories.length ? [categories[0]!] : [];
     });
   }, [categories]);
-  const channels = useMemo(() => [...new Set(serviceCards.filter((card) => selectedProviders.includes(card.provider) && card.transportMode === transportMode).map((card) => card.channel))].sort(), [serviceCards, selectedProviders, transportMode]);
+  const channels = useMemo(() => [...new Set(serviceCards.filter((card) => selectedProviders.includes(card.provider) && card.transportMode === serviceTransportMode).map((card) => card.channel))].sort(), [serviceCards, selectedProviders, serviceTransportMode]);
   useEffect(() => { if (channel && !channels.includes(channel)) setChannel(""); }, [channel, channels]);
 
   const submit = (event: FormEvent) => {
@@ -73,14 +74,14 @@ export default function CalculatorPage() {
       volumeM3: null,
       dimensionsCm: { length: dims[0]!, width: dims[1]!, height: dims[2]! },
       destination,
-      transportMode,
+      transportMode: serviceTransportMode,
       provider: "",
       channel,
     };
     const results = selectedProviders.map((selectedProvider) => [selectedProvider, quoteServices(serviceCards, { ...input, provider: selectedProvider })] as const);
     setServiceQuotes(results.flatMap(([, result]) => result.quotes).sort((a, b) => a.amount - b.amount));
     setRejectedByProvider(Object.fromEntries(results.map(([selectedProvider, result]) => [selectedProvider, result.rejected])));
-    setOfficialQuotes(quoteOfficial(officialCards, destination, actual, origin, transportMode));
+    setOfficialQuotes(quoteOfficial(officialCards, destination, actual, origin, officialTransportMode));
     setError(""); setSubmitted(true);
   };
 
@@ -126,7 +127,8 @@ export default function CalculatorPage() {
           <div className="sm:col-span-2 lg:col-span-4"><span className="text-xs text-fg-subtle">{t.calculator.calculatedVolume}：</span><span className="tabular-nums">{calculatedVolume === null ? "—" : `${kg(calculatedVolume)} m³`}</span></div>
           <Field htmlFor="origin" label={t.calculator.origin} required><Select id="origin" options={OFFICIAL_ORIGINS.map((v) => ({ value: v, label: v === "大陆" ? t.calculator.mainland : t.calculator.hongKong }))} value={origin} onValueChange={setOrigin} /></Field>
           <Field htmlFor="destination" label={t.calculator.destination} required><Select id="destination" options={destinations.map((v) => ({ value: v, label: v }))} value={destination} onValueChange={setDestination} /></Field>
-          <Field htmlFor="transportMode" label={t.calculator.transportMode} required><Select id="transportMode" options={OFFICIAL_TRANSPORT_MODES.map((v) => ({ value: v, label: v === "空运" ? t.calculator.air : v === "海运" ? t.calculator.sea : t.calculator.land }))} value={transportMode} onValueChange={setTransportMode} /></Field>
+          <Field htmlFor="serviceTransportMode" label={t.calculator.serviceTransportMode} required><Select id="serviceTransportMode" options={OFFICIAL_TRANSPORT_MODES.map((v) => ({ value: v, label: v === "空运" ? t.calculator.air : v === "海运" ? t.calculator.sea : t.calculator.land }))} value={serviceTransportMode} onValueChange={setServiceTransportMode} /></Field>
+          <Field htmlFor="officialTransportMode" label={t.calculator.officialTransportMode} required><Select id="officialTransportMode" options={OFFICIAL_TRANSPORT_MODES.map((v) => ({ value: v, label: v === "空运" ? t.calculator.air : v === "海运" ? t.calculator.sea : t.calculator.land }))} value={officialTransportMode} onValueChange={setOfficialTransportMode} /></Field>
           <fieldset className="sm:col-span-2 lg:col-span-4"><legend className="mb-2 text-sm font-medium">{t.calculator.providers}</legend><div className="rounded-lg border p-3"><div className="mb-3 flex flex-wrap gap-2"><Button size="sm" type="button" onClick={() => setSelectedProviders(providers)}>{t.calculator.selectAllProviders}</Button><Button size="sm" type="button" variant="ghost" onClick={() => setSelectedProviders([])}>{t.calculator.clearProviders}</Button><span className="self-center text-xs text-fg-subtle">{t.calculator.selectedProviders.replace("{count}", String(selectedProviders.length))}</span></div><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{providers.map((providerName) => <label className="flex min-h-8 items-center gap-2 rounded-md px-2 hover:bg-muted" key={providerName}><Checkbox checked={selectedProviders.includes(providerName)} onCheckedChange={(checked) => setSelectedProviders((current) => checked === true ? [...current, providerName] : current.filter((item) => item !== providerName))} />{providerName}</label>)}</div></div></fieldset>
           <Field htmlFor="channel" label={t.calculator.channel}><Select id="channel" options={[{ value: "__all", label: t.calculator.allChannels }, ...channels.map((v) => ({ value: v, label: v }))]} value={channel || "__all"} onValueChange={(v) => setChannel(v === "__all" ? "" : v)} /></Field>
         </div>
