@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 import type { ImportSummary, PreviewIssue, ServicePriceCard } from "../types";
+import { normalizeOrigin } from "./official-price-card";
 
 const TITLE_FINGERPRINT = "统一价卡模板";
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -85,66 +86,70 @@ async function parseWorkbook(file: File) {
   const sheet = workbook.Sheets[sheetName];
   const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null });
   if (!text(cell(rows, 1, 1)).includes(TITLE_FINGERPRINT)) throw new Error(`${file.name}: 首个工作表 A1 缺少“统一价卡模板”标题指纹`);
-  if (text(cell(rows, 3, 1)) !== "服务商" || text(cell(rows, 3, 7)) !== "计费模式") throw new Error(`${file.name}: 第 3-4 行表头不符合统一模板`);
+  const headers = Array.from({ length: 29 }, (_, index) => text(cell(rows, 3, index + 1)));
+  const headerOk = headers[0] === "服务商" && headers[1] === "国家/地区" && headers[2] === "始发地"
+    && headers[7] === "计费模式" && headers[20] === "参考时效" && headers[28] === "尺寸及其他限制";
+  if (!headerOk) throw new Error(`${file.name}: 第 3 行表头不符合统一模板（需包含国家/地区、始发地、计费模式等 29 列）`);
 
   const cards: ServicePriceCard[] = [];
   const issues: PreviewIssue[] = [];
-  for (let row = 5; row <= rows.length; row += 1) {
-    const values = Array.from({ length: 28 }, (_, index) => cell(rows, row, index + 1));
+  for (let row = 4; row <= rows.length; row += 1) {
+    const values = Array.from({ length: 29 }, (_, index) => cell(rows, row, index + 1));
     if (!text(values[0])) continue;
-    const provider = text(values[0]);
+    const provider = text(values[0]) === "商壹" ? "comone" : text(values[0]);
     const destinationRaw = text(values[1]);
+    const origin = normalizeOrigin(text(values[2]));
     const [country, region] = destination(destinationRaw);
-    const restrictions = text(values[27]);
-    const sourceMode = text(values[6]);
+    const restrictions = text(values[28]);
+    const sourceMode = text(values[7]);
     const cbmMatch = restrictions.match(/纯\s*CBM计费[：:]\s*(\d+(?:\.\d+)?)元\/CBM/i);
     const minimumMatch = restrictions.match(/最低\s*(\d+(?:\.\d+)?)\s*CBM/i);
     const stepMatch = restrictions.match(/续量\s*(\d+(?:\.\d+)?)\s*CBM/i);
     const billingMode = cbmMatch ? "PER_CBM" : MODES[sourceMode];
     const blockers: string[] = [];
     const warnings: string[] = [];
-    if (provider.toLowerCase() === "comone" && destinationRaw === "西马" && text(values[2]).includes("海运小包") && restrictions.includes("待服务商确认")) blockers.push("西马海运小包续重费来源冲突，须服务商确认");
-    if (provider === "急速" && row === 93 && sourceMode === "重量分段每KG+操作费" && number(values[15]) === null && number(values[12]) !== null) blockers.push("主表第93行计费模式与首重/续重价格字段冲突");
-    const handling = number(values[16]);
+    if (provider.toLowerCase() === "comone" && destinationRaw === "西马" && text(values[3]).includes("海运小包") && restrictions.includes("待服务商确认")) blockers.push("西马海运小包续重费来源冲突，须服务商确认");
+    const handling = number(values[17]);
     if ((billingMode === "PER_KG" || billingMode === "TIERED_PER_KG") && handling === null) blockers.push("操作费为空；仅明确为 0 时才可计算");
     if (!["PER_KG", "TIERED_PER_KG", "FIRST_INCREMENT", "PER_CBM"].includes(billingMode ?? "")) blockers.push("未识别自动计费模式，明细仅供参考");
     if (billingMode === "PER_CBM" && !cbmMatch) blockers.push("CBM 单价缺失");
-    if (!blockers.length && (billingMode === "PER_KG" || billingMode === "TIERED_PER_KG") && number(values[15]) === null) blockers.push("KG 单价缺失");
-    if (!blockers.length && billingMode === "FIRST_INCREMENT" && [11, 12, 13, 14].some((index) => number(values[index]) === null)) blockers.push("首重或续重必要字段缺失");
-    const addonValues = values.slice(20, 27).map(text);
+    if (!blockers.length && (billingMode === "PER_KG" || billingMode === "TIERED_PER_KG") && number(values[16]) === null) blockers.push("KG 单价缺失");
+    if (!blockers.length && billingMode === "FIRST_INCREMENT" && [12, 13, 14, 15].some((index) => number(values[index]) === null)) blockers.push("首重或续重必要字段缺失");
+    const addonValues = values.slice(21, 28).map(text);
     if (addonValues.some((item) => item && !["无", "/", "0", "False"].includes(item))) warnings.push("增值服务费用仅供参考，未自动计入");
     blockers.forEach((message) => issues.push({ level: "blocker", provider, row, message }));
     warnings.forEach((message) => issues.push({ level: "warning", provider, row, message }));
     cards.push({
       id: `${provider}-${row}-${hash(file.name)}`,
       provider,
+      origin,
       country,
       region,
       destination: destinationRaw,
-      channel: text(values[2]),
-      transportMode: text(values[3]),
-      category: text(values[4]),
-      categoryTags: tags(values[4]),
-      chargeableWeightRule: text(values[5]),
+      channel: text(values[3]),
+      transportMode: text(values[4]),
+      category: text(values[5]),
+      categoryTags: tags(values[5]),
+      chargeableWeightRule: text(values[6]),
       billingMode: billingMode ?? "REFERENCE_ONLY",
       billingModeSource: sourceMode,
-      minWeightKg: number(values[7]),
-      maxWeightKg: number(values[8]),
-      minInclusive: bool(values[9]),
-      maxInclusive: bool(values[10]),
-      firstWeightKg: number(values[11]),
-      firstWeightFee: number(values[12]),
-      incrementWeightKg: number(values[13]),
-      incrementFee: number(values[14]),
-      ratePerKg: number(values[15]),
+      minWeightKg: number(values[8]),
+      maxWeightKg: number(values[9]),
+      minInclusive: bool(values[10]),
+      maxInclusive: bool(values[11]),
+      firstWeightKg: number(values[12]),
+      firstWeightFee: number(values[13]),
+      incrementWeightKg: number(values[14]),
+      incrementFee: number(values[15]),
+      ratePerKg: number(values[16]),
       handlingFee: handling,
       ratePerCbm: cbmMatch ? Number(cbmMatch[1]) : null,
       minimumCbm: minimumMatch ? Number(minimumMatch[1]) : null,
       cbmIncrement: stepMatch ? Number(stepMatch[1]) : null,
       kgIncrement: rounding(restrictions, "g") ?? rounding(restrictions, "kg"),
-      volumetricDivisor: number(values[17]),
-      shipmentLimitKg: number(values[18]),
-      transitTime: text(values[19]),
+      volumetricDivisor: number(values[18]),
+      shipmentLimitKg: number(values[19]),
+      transitTime: text(values[20]),
       valueAddedServicesRaw: addonValues.filter(Boolean).join(" | "),
       nonKgDetails: { pod: addonValues[0], insurance: addonValues[1], storage: addonValues[2], redelivery: addonValues[3], returnShelving: addonValues[4], destruction: addonValues[5], forwarding: addonValues[6] },
       restrictions,
@@ -155,7 +160,7 @@ async function parseWorkbook(file: File) {
       warnings,
     });
   }
-  if (!cards.length) throw new Error(`${file.name}: 第 5 行起没有正式数据`);
+  if (!cards.length) throw new Error(`${file.name}: 第 4 行起没有正式数据`);
   const providers = [...new Set(cards.map((card) => card.provider))].sort();
   const unknown = providers.filter((provider) => !EXPECTED_PROVIDERS.has(provider));
   if (unknown.length) issues.push({ level: "warning", provider: unknown.join(","), row: 0, message: "服务商名称不在标准清单" });

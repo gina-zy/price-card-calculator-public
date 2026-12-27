@@ -65,11 +65,12 @@ function amount(card: ServicePriceCard, weight: number, volume: number): { amoun
 
 export function quoteServices(cards: ServicePriceCard[], input: QuoteInput): { quotes: ServiceQuote[]; rejected: RejectedServiceCard[] } {
   const volume = input.dimensionsCm ? input.dimensionsCm.length * input.dimensionsCm.width * input.dimensionsCm.height / 1_000_000 : input.volumeM3 ?? 0;
+  const originFilter = input.origin ? normalizeOrigin(input.origin) : null;
   const prepared = cards.map((card) => {
     const dr = destinationRank(card, input.destination); const cr = categoryRank(card, input.categories);
     const volumetric = volumeWeightKg(card, input); const charged = chargeableWeight(card, input.actualWeightKg, volumetric);
     return { card, dr, cr, volumetric, charged };
-  }).filter((x) => x.dr !== null && x.cr !== null && (!input.transportMode || x.card.transportMode === input.transportMode) && (!input.provider || x.card.provider === input.provider) && (!input.channel || x.card.channel === input.channel));
+  }).filter((x) => x.dr !== null && x.cr !== null && (!input.transportMode || x.card.transportMode === input.transportMode) && (!originFilter || normalizeOrigin(x.card.origin) === originFilter) && (!input.provider || x.card.provider === input.provider) && (!input.channel || x.card.channel === input.channel));
   const rejected: RejectedServiceCard[] = []; const eligible = [];
   for (const item of prepared) {
     if (item.card.status === "blocked") { rejected.push({ card: item.card, reason: "missingRate", chargeableWeightKg: item.charged.weight }); continue; }

@@ -1,7 +1,7 @@
 export type BillingMode = "PER_KG" | "TIERED_PER_KG" | "FIRST_INCREMENT" | "PER_CBM" | "REFERENCE_ONLY";
 
 export interface ServicePriceCard {
-  id: string; provider: string; country: string; region: string; destination: string; channel: string;
+  id: string; provider: string; origin?: string; country: string; region: string; destination: string; channel: string;
   transportMode: string; category: string; categoryTags: string[]; chargeableWeightRule: string;
   billingMode: BillingMode; billingModeSource: string; minWeightKg: number | null; maxWeightKg: number | null;
   minInclusive: boolean | null; maxInclusive: boolean | null; firstWeightKg: number | null; firstWeightFee: number | null;
@@ -52,7 +52,7 @@ export interface ParsedOfficialPriceCards {
   summary: OfficialImportSummary;
 }
 
-export interface QuoteInput { categories: string[]; actualWeightKg: number; volumeM3: number | null; dimensionsCm: { length: number; width: number; height: number } | null; destination: string; transportMode: string; provider: string; channel: string; }
+export interface QuoteInput { categories: string[]; actualWeightKg: number; volumeM3: number | null; dimensionsCm: { length: number; width: number; height: number } | null; destination: string; transportMode: string; provider: string; channel: string; origin?: string; }
 export interface ServiceQuote { card: ServicePriceCard; amount: number; chargeableWeightKg: number; billingQuantity: number; billingUnit: "kg" | "CBM"; volumetricWeightKg: number | null; dimensionsCm: { length: number; width: number; height: number } | null; volumeM3: number | null; dataHints: string[]; formula: string; }
 export interface RejectedServiceCard { card: ServicePriceCard; reason: "overLimit" | "outsideBand" | "missingRate" | "conflict"; chargeableWeightKg: number; }
 export interface OfficialQuote { card: OfficialPriceCard; amount: number; steps: number; }

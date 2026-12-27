@@ -14,7 +14,7 @@ import { Select } from "../components/ui/Select";
 import { useLocale } from "../locale-context";
 import { convertOfficialToRmb, formatReferenceRmb, normalizeExchangeRates } from "../lib/exchange-rates";
 import { quoteOfficial, quoteServices } from "../lib/pricing";
-import { OFFICIAL_ORIGINS, OFFICIAL_TRANSPORT_MODES } from "../lib/official-price-card";
+import { normalizeOrigin, OFFICIAL_ORIGINS, OFFICIAL_TRANSPORT_MODES } from "../lib/official-price-card";
 import { usePriceCards } from "../price-card-context";
 import type { OfficialQuote, QuoteInput, RejectedServiceCard, ServiceQuote } from "../types";
 
@@ -57,7 +57,7 @@ export default function CalculatorPage() {
       return categories.length ? [categories[0]!] : [];
     });
   }, [categories]);
-  const channels = useMemo(() => [...new Set(serviceCards.filter((card) => selectedProviders.includes(card.provider) && card.transportMode === serviceTransportMode).map((card) => card.channel))].sort(), [serviceCards, selectedProviders, serviceTransportMode]);
+  const channels = useMemo(() => [...new Set(serviceCards.filter((card) => selectedProviders.includes(card.provider) && card.transportMode === serviceTransportMode && normalizeOrigin(card.origin) === origin).map((card) => card.channel))].sort(), [serviceCards, selectedProviders, serviceTransportMode, origin]);
   useEffect(() => { if (channel && !channels.includes(channel)) setChannel(""); }, [channel, channels]);
 
   const submit = (event: FormEvent) => {
@@ -75,6 +75,7 @@ export default function CalculatorPage() {
       dimensionsCm: { length: dims[0]!, width: dims[1]!, height: dims[2]! },
       destination,
       transportMode: serviceTransportMode,
+      origin,
       provider: "",
       channel,
     };
